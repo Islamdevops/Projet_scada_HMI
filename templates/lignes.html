@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCADA - Lignes de Production</title>
+    <link rel="stylesheet" href="/static/css/lignes.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body class="industrial-theme">
+    <div class="scada-container">
+        <!-- En-tête du système -->
+        <header class="scada-header">
+            <div class="header-left">
+                <div class="logo">
+                    <i class="fas fa-industry"></i>
+                    <h1>SYSTÈME SCADA - LIGNES DE PRODUCTION</h1>
+                </div>
+                <div class="system-status">
+                    <span class="status-indicator active"></span>
+                    <span>Système en ligne</span>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="system-time" id="currentTime">--:--:--</div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="window.location.href='/'">
+                        <i class="fas fa-home"></i> Tableau de bord
+                    </button>
+                    <button class="btn btn-secondary" id="refreshBtn">
+                        <i class="fas fa-sync-alt"></i> Actualiser
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Panneau de statistiques système -->
+        <section class="system-stats-panel">
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Production Totale</h3>
+                    <div class="stat-value" id="totalProduction">0 MW</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Efficacité</h3>
+                    <div class="stat-value" id="systemEfficiency">0%</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Heures de Prod.</h3>
+                    <div class="stat-value" id="productionHours">0h</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">
+                    <i class="fas fa-calendar-check"></i>
+                </div>
+                <div class="stat-info">
+                    <h3>Dernière Maint.</h3>
+                    <div class="stat-value" id="lastMaintenance">--/--/----</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Conteneur principal des lignes -->
+        <main class="lignes-container">
+            <div class="lignes-header">
+                <h2><i class="fas fa-conveyor-belt"></i> LIGNES DE PRODUCTION</h2>
+                <div class="legend">
+                    <span class="legend-item run"><i class="fas fa-circle"></i> En production</span>
+                    <span class="legend-item stop"><i class="fas fa-circle"></i> Arrêtée</span>
+                    <span class="legend-item fault"><i class="fas fa-circle"></i> Défaillance</span>
+                    <span class="legend-item maintenance"><i class="fas fa-circle"></i> Maintenance</span>
+                </div>
+            </div>
+
+            <!-- Grille des lignes de production -->
+            <div class="lignes-grid" id="lignesGrid">
+                <div class="loading-spinner">
+                    <i class="fas fa-spinner fa-spin"></i> Chargement...
+                </div>
+            </div>
+
+            <!-- Panneau de contrôle -->
+            <div class="control-panel">
+                <h3><i class="fas fa-sliders-h"></i> Contrôles Rapides</h3>
+                <div class="control-buttons">
+                    <button class="btn btn-run" id="startAllBtn">
+                        <i class="fas fa-play"></i> Démarrer Toutes
+                    </button>
+                    <button class="btn btn-stop" id="stopAllBtn">
+                        <i class="fas fa-stop"></i> Arrêter Toutes
+                    </button>
+                    <button class="btn btn-reset" id="resetFaultsBtn">
+                        <i class="fas fa-redo"></i> Réinitialiser Défauts
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Pied de page -->
+        <footer class="scada-footer">
+            <div class="footer-left">
+                <div class="update-info">
+                    <i class="fas fa-history"></i>
+                    Dernière mise à jour: <span id="lastUpdate">--:--:--</span>
+                </div>
+                <div class="system-version">
+                    v3.0.0 | Interface HMI
+                </div>
+            </div>
+            <div class="footer-right">
+                <div class="alarm-summary">
+                    <span class="alarm-indicator">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Alarmes actives: <span id="activeAlarms">0</span>
+                    </span>
+                </div>
+                <div class="copyright">
+                    © Copyright 2024 SCADA System
+                </div>
+            </div>
+        </footer>
+
+        <!-- Modal pour les détails de ligne -->
+        <div class="modal" id="lineDetailModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="modalLineTitle">Détails de la Ligne</h3>
+                    <button class="modal-close" id="modalCloseBtn">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-stats">
+                        <div class="modal-stat">
+                            <label>Statut:</label>
+                            <span id="modalStatus" class="status-badge">--</span>
+                        </div>
+                        <div class="modal-stat">
+                            <label>Production:</label>
+                            <span id="modalProduction">--%</span>
+                        </div>
+                        <div class="modal-stat">
+                            <label>Puissance:</label>
+                            <span id="modalPower">-- MW</span>
+                        </div>
+                        <div class="modal-stat">
+                            <label>Courant:</label>
+                            <span id="modalCurrent">-- A</span>
+                        </div>
+                        <div class="modal-stat">
+                            <label>Température:</label>
+                            <span id="modalTemperature">--°C</span>
+                        </div>
+                    </div>
+                    <div class="modal-actions" id="modalActions"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/state.js"></script>
+    <script src="/static/js/lignes.js"></script>
+</body>
+</html>

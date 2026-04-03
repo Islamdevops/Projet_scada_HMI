@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCADA - Tableau de Bord Avancé</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.plot.ly/plotly-2.27.1.min.js"></script>
+</head>
+<body class="industrial-theme">
+    <div class="industrial-background"></div>
+    
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">
+                <i class="fas fa-industry"></i>
+                <span>SCADA<span class="logo-highlight">HMI</span></span>
+            </div>
+            <div class="system-status">
+                <span class="status-indicator active"></span>
+                <span>Tableau de Bord Avancé</span>
+            </div>
+        </div>
+        
+        <div class="navbar-actions">
+            <button class="btn-icon" onclick="window.location.href='/'">
+                <i class="fas fa-tachometer-alt"></i>
+            </button>
+            <button class="btn-icon" onclick="window.location.href='/lignes'">
+                <i class="fas fa-cogs"></i>
+            </button>
+        </div>
+    </nav>
+    
+    <main class="main-content">
+        <div class="dashboard-header">
+            <div class="header-title">
+                <h1><i class="fas fa-chart-line"></i> Tableau de Bord Avancé</h1>
+                <p>Analyse détaillée des performances et tendances</p>
+            </div>
+            <div class="header-time">
+                <div class="time-display" id="current-time">--:--:--</div>
+                <div class="date-display" id="current-date">---</div>
+            </div>
+        </div>
+        
+        <div class="dashboard-grid">
+            <div class="card large">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-area"></i> Tendances Historiques</h2>
+                    <div class="card-actions">
+                        <select id="trend-period" class="select-control">
+                            <option value="24">24 Heures</option>
+                            <option value="168">7 Jours</option>
+                            <option value="720">30 Jours</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="trend-chart" style="height: 400px;"></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-pie"></i> Distribution OEE</h2>
+                </div>
+                <div class="card-body">
+                    <div id="oee-pie-chart" style="height: 300px;"></div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-bar"></i> Production par Ligne</h2>
+                </div>
+                <div class="card-body">
+                    <div id="production-bar-chart" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+    
+    <script>
+        // Chargement des graphiques
+        async function loadCharts() {
+            // Graphique des tendances
+            const trendResponse = await fetch('/api/graphique_tendances?periode=24');
+            const trendData = await trendResponse.json();
+            if (trendData.success) {
+                const graphData = JSON.parse(trendData.graphique);
+                Plotly.newPlot('trend-chart', graphData.data, graphData.layout, {responsive: true});
+            }
+            
+            // Graphique OEE
+            const oeeResponse = await fetch('/api/graphique_oee?jours=30');
+            const oeeData = await oeeResponse.json();
+            if (oeeData.success) {
+                const graphData = JSON.parse(oeeData.graphique);
+                Plotly.newPlot('oee-pie-chart', graphData.data, graphData.layout, {responsive: true});
+            }
+            
+            // Graphique de production
+            const lignesResponse = await fetch('/api/lignes');
+            const lignesData = await lignesResponse.json();
+            if (lignesData.success) {
+                const lignes = lignesData.lignes;
+                const trace = {
+                    x: lignes.map(l => l.nom),
+                    y: lignes.map(l => l.production),
+                    type: 'bar',
+                    marker: {
+                        color: lignes.map(l => l.status === 'RUN' ? '#38a169' : '#e53e3e'),
+                        line: {color: 'white', width: 1}
+                    },
+                    text: lignes.map(l => `${l.production}%`),
+                    textposition: 'auto'
+                };
+                
+                const layout = {
+                    title: 'Production par Ligne (%)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    font: {color: '#e2e8f0'},
+                    xaxis: {title: 'Lignes'},
+                    yaxis: {title: 'Production (%)', range: [0, 100]}
+                };
+                
+                Plotly.newPlot('production-bar-chart', [trace], layout, {responsive: true});
+            }
+        }
+        
+        // Horloge
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleTimeString('fr-FR');
+            document.getElementById('current-date').textContent = now.toLocaleDateString('fr-FR', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+        
+        updateClock();
+        setInterval(updateClock, 1000);
+        
+        // Changement de période
+        document.getElementById('trend-period').addEventListener('change', async (e) => {
+            const response = await fetch(`/api/graphique_tendances?periode=${e.target.value}`);
+            const data = await response.json();
+            if (data.success) {
+                const graphData = JSON.parse(data.graphique);
+                Plotly.newPlot('trend-chart', graphData.data, graphData.layout, {responsive: true});
+            }
+        });
+        
+        loadCharts();
+    </script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>

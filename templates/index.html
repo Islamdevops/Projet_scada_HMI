@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>SCADA HMI - Tableau de Bord Industriel</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-2.27.1.min.js" charset="utf-8"></script>
+    
+    <!-- Styles personnalisés -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="industrial-theme">
+    <div class="industrial-background"></div>
+    
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">
+                <i class="fas fa-industry"></i>
+                <span>SCADA<span class="logo-highlight">HMI</span></span>
+            </div>
+            <div class="system-status">
+                <span class="status-indicator active"></span>
+                <span id="system-status-text">Système Actif</span>
+            </div>
+        </div>
+        
+        <div class="navbar-search">
+            <i class="fas fa-search"></i>
+            <input id="search-input" type="text" placeholder="Rechercher un équipement, une variable OPC...">
+        </div>
+        
+        <div class="navbar-actions">
+            <button class="btn-icon" id="btn-toggle-sidebar" aria-label="Basculer la sidebar">
+                <i class="fas fa-bars"></i>
+            </button>
+            <button class="btn-icon" id="btn-open-config" title="Configuration">
+                <i class="fas fa-cog"></i>
+            </button>
+            <button class="btn-icon" id="btn-open-filters" title="Filtrer">
+                <i class="fas fa-filter"></i>
+            </button>
+            <button class="btn-alert" id="btn-alarms">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span class="badge" id="alarms-badge">0</span>
+            </button>
+            <button class="btn-notification" id="btn-notifications">
+                <i class="far fa-bell"></i>
+                <span class="badge" id="notifications-badge">0</span>
+            </button>
+            <div class="user-profile" id="user-profile">
+                <img src="https://ui-avatars.com/api/?name=Operateur+SCADA&background=0D2842&color=fff" alt="Opérateur">
+                <div class="user-info">
+                    <span class="user-name">Opérateur SCADA</span>
+                    <span class="user-role">Niveau 3</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-menu">
+            <div class="menu-section">
+                <h3 class="menu-title">SUPERVISION</h3>
+                <a href="#" class="menu-item active" data-target="dashboard-section">
+                    <i class="fas fa-tachometer-alt"></i>
+                    <span>Tableau de Bord</span>
+                </a>
+                <a href="/lignes" class="menu-item">
+                    <i class="fas fa-cogs"></i>
+                    <span>Lignes de Production</span>
+                </a>
+                <a href="#" class="menu-item" data-target="equipment-section">
+                    <i class="fas fa-microchip"></i>
+                    <span>Équipements</span>
+                </a>
+                <a href="#" class="menu-item" data-target="control-section">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>Contrôle Manuel</span>
+                </a>
+            </div>
+            
+            <div class="menu-section">
+                <h3 class="menu-title">MONITORING</h3>
+                <a href="#" class="menu-item" data-target="trends-section">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Tendances</span>
+                </a>
+                <a href="#" class="menu-item" data-target="alarms-section">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>Alarmes</span>
+                    <span class="menu-badge critical" id="sidebar-alarms-count">0</span>
+                </a>
+                <a href="#" class="menu-item" data-target="performance-section">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Performance</span>
+                </a>
+            </div>
+            
+            <div class="menu-section">
+                <h3 class="menu-title">SYSTÈME</h3>
+                <a href="#" class="menu-item" data-target="opc-section">
+                    <i class="fas fa-server"></i>
+                    <span>Serveurs OPC</span>
+                    <span class="status-dot online"></span>
+                </a>
+                <a href="#" class="menu-item" data-target="database-section">
+                    <i class="fas fa-database"></i>
+                    <span>Base de Données</span>
+                    <span class="status-dot online"></span>
+                </a>
+            </div>
+            
+            <div class="menu-footer">
+                <div class="system-info">
+                    <div class="info-item">
+                        <span>PLC Connectés</span>
+                        <strong>4/4</strong>
+                    </div>
+                    <div class="info-item">
+                        <span>Tags Actifs</span>
+                        <strong id="active-tags">1,247</strong>
+                    </div>
+                    <div class="info-item">
+                        <span>Uptime</span>
+                        <strong>99.7%</strong>
+                    </div>
+                </div>
+                <button class="btn-logout" id="btn-logout-action">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Déconnexion</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Header avec KPI -->
+        <header class="dashboard-header" id="dashboard-section">
+            <div class="header-title">
+                <h1><i class="fas fa-industry"></i> Tableau de Bord SCADA</h1>
+                <p>Supervision en temps réel - Ligne de Production #3</p>
+            </div>
+            <div class="header-time">
+                <div class="time-display">
+                    <i class="far fa-clock"></i>
+                    <span id="current-time">--:--:--</span>
+                </div>
+                <div class="date-display" id="current-date">---</div>
+            </div>
+        </header>
+
+        <!-- KPI Cards -->
+        <div class="kpi-section">
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <i class="fas fa-bolt"></i>
+                    <h3>Production</h3>
+                </div>
+                <div class="kpi-content">
+                    <div class="kpi-value" id="kpi-production">0</div>
+                    <div class="kpi-label">Unités / Shift</div>
+                    <div class="kpi-trend positive" id="kpi-production-trend">
+                        <i class="fas fa-arrow-up"></i>
+                        <span>+0%</span>
+                    </div>
+                </div>
+                <div class="kpi-footer">
+                    <span>Objectif: 1,200</span>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="production-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <i class="fas fa-chart-line"></i>
+                    <h3>Efficacité</h3>
+                </div>
+                <div class="kpi-content">
+                    <div class="kpi-value" id="kpi-efficiency">0%</div>
+                    <div class="kpi-label">OEE Global</div>
+                    <div class="kpi-trend" id="kpi-efficiency-trend">
+                        <i class="fas fa-minus"></i>
+                        <span>0%</span>
+                    </div>
+                </div>
+                <div class="kpi-footer">
+                    <span>Cible: 90%</span>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="efficiency-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <h3>Alarmes</h3>
+                </div>
+                <div class="kpi-content">
+                    <div class="kpi-value critical" id="kpi-alarms">0</div>
+                    <div class="kpi-label">Actives</div>
+                    <div class="kpi-trend">
+                        <i class="fas fa-minus"></i>
+                        <span>Stable</span>
+                    </div>
+                </div>
+                <div class="kpi-footer">
+                    <span>24h: <span id="alarms-24h">0</span> alarmes</span>
+                    <div class="alarm-breakdown">
+                        <span class="alarm-critical" id="critical-count">0</span>
+                        <span class="alarm-warning" id="warning-count">0</span>
+                        <span class="alarm-info" id="info-count">0</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <i class="fas fa-cogs"></i>
+                    <h3>Disponibilité</h3>
+                </div>
+                <div class="kpi-content">
+                    <div class="kpi-value" id="kpi-availability">0%</div>
+                    <div class="kpi-label">Machines</div>
+                    <div class="kpi-trend positive" id="kpi-availability-trend">
+                        <i class="fas fa-arrow-up"></i>
+                        <span>+0%</span>
+                    </div>
+                </div>
+                <div class="kpi-footer">
+                    <span>MTBF: <span id="mtbf-value">142h</span></span>
+                    <div class="availability-status">
+                        <span class="status-online" id="machines-online">0</span>
+                        <span class="status-offline" id="machines-offline">0</span>
+                        <span class="status-maintenance" id="machines-maintenance">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Graphiques et Contrôles -->
+        <div class="dashboard-grid">
+            <!-- Graphique des Tendances -->
+            <div class="card large" id="trends-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-area"></i> Tendances des Variables</h2>
+                    <div class="card-actions">
+                        <select class="select-control" id="trend-period">
+                            <option value="1">1 Heure</option>
+                            <option value="6">6 Heures</option>
+                            <option value="24" selected>24 Heures</option>
+                            <option value="168">7 Jours</option>
+                        </select>
+                        <button class="btn-icon" id="btn-refresh-trends" title="Rafraîchir">
+                            <i class="fas fa-redo"></i>
+                        </button>
+                        <button class="btn-icon" title="Plein écran" id="btn-trend-fullscreen">
+                            <i class="fas fa-expand"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" id="trend-chart">
+                        <div id="plotly-trend-chart" style="height: 350px; width: 100%;"></div>
+                    </div>
+                    <div class="chart-legends">
+                        <div class="legend-item">
+                            <span class="legend-color temp"></span>
+                            <span>Température Four (°C)</span>
+                            <strong id="current-temp">--</strong>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color pressure"></span>
+                            <span>Pression (bar)</span>
+                            <strong id="current-pressure">--</strong>
+                        </div>
+                        <div class="legend-item">
+                            <span class="legend-color flow"></span>
+                            <span>Débit (m³/h)</span>
+                            <strong id="current-flow">--</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- État des Équipements -->
+            <div class="card" id="equipment-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-microchip"></i> État des Équipements</h2>
+                    <button class="btn-icon" id="btn-refresh-equipment" title="Rafraîchir">
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="equipment-list" id="equipment-list">
+                        <div class="equipment-loading">
+                            <i class="fas fa-spinner fa-spin"></i> Chargement...
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <button class="btn-secondary" id="btn-view-detailed">
+                            <i class="fas fa-eye"></i> Vue détaillée
+                        </button>
+                        <button class="btn-primary" id="btn-acknowledge-alarms">
+                            <i class="fas fa-check"></i> Acquitter alarmes
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alarmes Actives -->
+            <div class="card" id="alarms-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-exclamation-circle"></i> Alarmes Actives</h2>
+                    <span class="badge critical" id="alarms-count">0</span>
+                </div>
+                <div class="card-body">
+                    <div class="alarms-list" id="alarms-list">
+                        <div class="alarm-loading">
+                            <i class="fas fa-spinner fa-spin"></i> Chargement des alarmes...
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="alarm-stats">
+                            <div class="stat-item">
+                                <span>Critiques</span>
+                                <strong id="stat-critical">0</strong>
+                            </div>
+                            <div class="stat-item">
+                                <span>Avertissements</span>
+                                <strong id="stat-warning">0</strong>
+                            </div>
+                            <div class="stat-item">
+                                <span>Infos</span>
+                                <strong id="stat-info">0</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contrôles Rapides -->
+            <div class="card" id="control-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-sliders-h"></i> Contrôles Rapides</h2>
+                </div>
+                <div class="card-body">
+                    <div class="controls-grid">
+                        <div class="control-item">
+                            <label for="mode-toggle">Mode Opération</label>
+                            <div class="toggle-switch">
+                                <input type="checkbox" id="mode-toggle" checked>
+                                <label for="mode-toggle">
+                                    <div class="toggle-slider"></div>
+                                    <span class="toggle-label" id="mode-label">Auto</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="control-item">
+                            <label>Vitesse Ligne (%)</label>
+                            <div class="slider-control">
+                                <input type="range" min="50" max="150" value="100" class="slider" id="line-speed">
+                                <div class="slider-value" id="line-speed-value">100%</div>
+                            </div>
+                        </div>
+                        
+                        <div class="control-item">
+                            <label>Température Cible</label>
+                            <div class="number-input">
+                                <button class="number-btn" id="temp-dec">-</button>
+                                <input type="number" id="target-temp" value="650" min="100" max="1200">
+                                <button class="number-btn" id="temp-inc">+</button>
+                                <span class="unit">°C</span>
+                            </div>
+                        </div>
+                        
+                        <div class="control-item">
+                            <label>Pression Max</label>
+                            <div class="number-input">
+                                <button class="number-btn" id="press-dec">-</button>
+                                <input type="number" id="target-pressure" value="200" min="50" max="300">
+                                <button class="number-btn" id="press-inc">+</button>
+                                <span class="unit">bar</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="control-actions">
+                        <button class="btn-secondary" id="btn-emergency">
+                            <i class="fas fa-stop-circle"></i> Arrêt Urgence
+                        </button>
+                        <button class="btn-primary" id="btn-start">
+                            <i class="fas fa-play"></i> Démarrer Ligne
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graphique de Performance OEE -->
+            <div class="card" id="performance-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-chart-pie"></i> Performance OEE</h2>
+                    <div class="card-actions">
+                        <select class="select-control" id="oee-period">
+                            <option value="7">7 Jours</option>
+                            <option value="30" selected>30 Jours</option>
+                            <option value="90">90 Jours</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" id="oee-chart">
+                        <div id="plotly-oee-chart" style="height: 300px; width: 100%;"></div>
+                    </div>
+                    <div class="performance-metrics">
+                        <div class="metric-item">
+                            <span class="metric-label">Disponibilité</span>
+                            <div class="metric-value">
+                                <strong id="metric-availability">0%</strong>
+                                <span class="metric-change positive" id="metric-availability-change">+0%</span>
+                            </div>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Performance</span>
+                            <div class="metric-value">
+                                <strong id="metric-performance">0%</strong>
+                                <span class="metric-change" id="metric-performance-change">0%</span>
+                            </div>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">Qualité</span>
+                            <div class="metric-value">
+                                <strong id="metric-quality">0%</strong>
+                                <span class="metric-change positive" id="metric-quality-change">+0%</span>
+                            </div>
+                        </div>
+                        <div class="metric-item">
+                            <span class="metric-label">OEE Global</span>
+                            <div class="metric-value">
+                                <strong id="metric-oee">0%</strong>
+                                <span class="metric-total">Cible: 85%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tags OPC Importants -->
+            <div class="card" id="opc-section">
+                <div class="card-header">
+                    <h2><i class="fas fa-database"></i> Tags OPC</h2>
+                    <span class="badge" id="opc-badge">24 actifs</span>
+                </div>
+                <div class="card-body">
+                    <div class="tags-grid" id="tags-grid">
+                        <div class="tag-item">
+                            <div class="tag-header">
+                                <div class="tag-name">TEMPERATURE.F308</div>
+                                <div class="tag-quality good">GOOD</div>
+                            </div>
+                            <div class="tag-value" id="tag-temp">--</div>
+                            <div class="tag-meta">
+                                <div class="tag-timestamp" id="tag-temp-time">--:--:--</div>
+                                <div>Unit: °C</div>
+                            </div>
+                        </div>
+                        
+                        <div class="tag-item">
+                            <div class="tag-header">
+                                <div class="tag-name">PRESSURE.H101</div>
+                                <div class="tag-quality good">GOOD</div>
+                            </div>
+                            <div class="tag-value" id="tag-pressure">--</div>
+                            <div class="tag-meta">
+                                <div class="tag-timestamp" id="tag-pressure-time">--:--:--</div>
+                                <div>Unit: bar</div>
+                            </div>
+                        </div>
+                        
+                        <div class="tag-item">
+                            <div class="tag-header">
+                                <div class="tag-name">FLOW.C205</div>
+                                <div class="tag-quality good">GOOD</div>
+                            </div>
+                            <div class="tag-value" id="tag-flow">--</div>
+                            <div class="tag-meta">
+                                <div class="tag-timestamp" id="tag-flow-time">--:--:--</div>
+                                <div>Unit: m³/h</div>
+                            </div>
+                        </div>
+                        
+                        <div class="tag-item">
+                            <div class="tag-header">
+                                <div class="tag-name">SPEED.LINE</div>
+                                <div class="tag-quality good">GOOD</div>
+                            </div>
+                            <div class="tag-value" id="tag-speed">--</div>
+                            <div class="tag-meta">
+                                <div class="tag-timestamp" id="tag-speed-time">--:--:--</div>
+                                <div>Unit: %</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="opc-status">
+                            <span class="status-dot online"></span>
+                            <span>Serveur OPC: Connecté</span>
+                            <span class="update-info">MAJ: <span id="update-interval">5s</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="dashboard-footer">
+            <div class="footer-info">
+                <div class="info-item">
+                    <i class="fas fa-server"></i>
+                    <span>Serveur SCADA: <strong>Flask v2.3</strong></span>
+                </div>
+                <div class="info-item">
+                    <i class="fas fa-plug"></i>
+                    <span>PLC: <strong>4 connectés (Siemens, Allen-Bradley)</strong></span>
+                </div>
+                <div class="info-item">
+                    <i class="fas fa-database"></i>
+                    <span>MySQL: <strong>Connectée</strong></span>
+                </div>
+            </div>
+            <div class="footer-copyright">
+                <span>© 2024 Tableau de Bord SCADA HMI - Système de Supervision Industrielle</span>
+                <span>Version 3.0.0 | Dernière mise à jour: 2024</span>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Modals -->
+    <div class="modal" id="alarm-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2><i class="fas fa-exclamation-triangle"></i> Gestion des Alarmes</h2>
+                <button class="btn-close" id="alarm-modal-close">&times;</button>
+            </div>
+            <div class="modal-body" id="alarm-modal-body">
+                <p>Aucune action en attente. Utilisez la liste d'alarmes pour les acquitter.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="login-modal" id="login-modal">
+        <div class="login-content">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="fas fa-industry"></i>
+                    <span>SCADA<span class="logo-highlight">HMI</span></span>
+                </div>
+                <h2>Authentification</h2>
+                <p>Accès sécurisé au tableau de bord</p>
+            </div>
+            <div class="login-body">
+                <div class="login-form">
+                    <div class="form-group">
+                        <label for="login-username">
+                            <i class="fas fa-user"></i> Identifiant
+                        </label>
+                        <input type="text" id="login-username" placeholder="operateur@scada.local">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">
+                            <i class="fas fa-lock"></i> Mot de passe
+                        </label>
+                        <input type="password" id="login-password" placeholder="••••••••">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-role">
+                            <i class="fas fa-user-tag"></i> Rôle
+                        </label>
+                        <select id="login-role">
+                            <option value="operateur">Opérateur</option>
+                            <option value="superviseur">Superviseur</option>
+                            <option value="admin">Administrateur</option>
+                            <option value="maintenance">Maintenance</option>
+                        </select>
+                    </div>
+                    <div class="form-options">
+                        <label class="checkbox">
+                            <input type="checkbox" id="remember-me">
+                            <span>Se souvenir de moi</span>
+                        </label>
+                        <a href="#" class="forgot-password">Mot de passe oublié ?</a>
+                    </div>
+                    <button class="btn-login" id="btn-login-submit">
+                        <i class="fas fa-sign-in-alt"></i> Se connecter
+                    </button>
+                </div>
+                <div class="login-footer">
+                    <div class="system-status-login">
+                        <span class="status-dot online"></span>
+                        <span>Serveur SCADA: <strong>Connecté</strong></span>
+                    </div>
+                    <div class="version-info">v3.0.0 | © 2024</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configuration Panel -->
+    <div class="config-panel" id="config-panel">
+        <div class="config-header">
+            <h3><i class="fas fa-user-cog"></i> Configuration Utilisateur</h3>
+            <button class="btn-close-config" id="btn-close-config">&times;</button>
+        </div>
+        <div class="config-body">
+            <div class="user-profile-config">
+                <div class="profile-avatar">
+                    <img src="https://ui-avatars.com/api/?name=Operateur+SCADA&background=0D2842&color=fff" alt="Avatar">
+                    <button class="btn-change-avatar">
+                        <i class="fas fa-camera"></i>
+                    </button>
+                </div>
+                <div class="profile-info">
+                    <h4 id="config-username">Opérateur SCADA</h4>
+                    <span class="user-role-badge" id="config-role">Opérateur</span>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4><i class="fas fa-palette"></i> Thème d'interface</h4>
+                <div class="theme-selector">
+                    <button class="theme-option active" data-theme="industrial-dark">
+                        <div class="theme-preview dark"></div>
+                        <span>Industriel Sombre</span>
+                    </button>
+                    <button class="theme-option" data-theme="industrial-light">
+                        <div class="theme-preview light"></div>
+                        <span>Industriel Clair</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4><i class="fas fa-bell"></i> Notifications</h4>
+                <div class="config-options">
+                    <label class="checkbox">
+                        <input type="checkbox" id="notif-alarms" checked>
+                        <span>Alertes critiques</span>
+                    </label>
+                    <label class="checkbox">
+                        <input type="checkbox" id="notif-warnings" checked>
+                        <span>Avertissements</span>
+                    </label>
+                    <label class="checkbox">
+                        <input type="checkbox" id="notif-sound">
+                        <span>Son d'alerte</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4><i class="fas fa-chart-line"></i> Affichage des données</h4>
+                <div class="config-options">
+                    <div class="form-group">
+                        <label>Intervalle de mise à jour</label>
+                        <select id="update-interval-config">
+                            <option value="1">1 seconde</option>
+                            <option value="5" selected>5 secondes</option>
+                            <option value="10">10 secondes</option>
+                            <option value="30">30 secondes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h4><i class="fas fa-download"></i> Export de données</h4>
+                <div class="export-options">
+                    <button class="btn-export" data-format="csv">
+                        <i class="fas fa-file-csv"></i> Exporter CSV
+                    </button>
+                    <button class="btn-export" data-format="print">
+                        <i class="fas fa-print"></i> Imprimer
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="config-footer">
+            <button class="btn-save-config" id="btn-save-config">
+                <i class="fas fa-save"></i> Sauvegarder
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters Panel -->
+    <div class="filters-panel" id="filters-panel">
+        <div class="filters-header">
+            <h3><i class="fas fa-filter"></i> Filtres d'Alarmes</h3>
+            <button class="btn-close-filters" id="btn-close-filters">&times;</button>
+        </div>
+        <div class="filters-body">
+            <div class="filter-group">
+                <label>Priorité</label>
+                <div class="filter-options">
+                    <label class="checkbox">
+                        <input type="checkbox" id="filter-critical" checked>
+                        <span class="badge-critical">Critique</span>
+                    </label>
+                    <label class="checkbox">
+                        <input type="checkbox" id="filter-warning" checked>
+                        <span class="badge-warning">Avertissement</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="filter-group">
+                <label>Acquittement</label>
+                <select id="filter-acknowledged">
+                    <option value="all">Tous</option>
+                    <option value="pending">Non acquittées</option>
+                    <option value="acknowledged">Acquittées</option>
+                </select>
+            </div>
+        </div>
+        <div class="filters-footer">
+            <button class="btn-apply-filters" id="btn-apply-filters">
+                <i class="fas fa-check"></i> Appliquer
+            </button>
+            <button class="btn-reset-filters" id="btn-reset-filters">
+                <i class="fas fa-redo"></i> Réinitialiser
+            </button>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
